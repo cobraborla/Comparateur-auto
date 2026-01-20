@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Comparateur TCO V9 - Tri & Écarts</title>
+    <title>Comparateur TCO V14 - LOA Editable</title>
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -64,6 +64,88 @@
         const Recharts = window.Recharts || {};
         const { BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell, LabelList } = Recharts;
 
+        // --- CONSTANTES GLOBALES ---
+        
+        const DEFAULT_FUEL_PRESETS = {
+            'essence': { label: 'Essence', price: 1.78, consFactor: 1 },
+            'diesel': { label: 'Diesel', price: 1.68, consFactor: 0.85 },
+            'e85': { label: 'E85', price: 0.73, consFactor: 1.25 },
+            'elec': { label: 'Électricité', price: 0.20, consFactor: 1 },
+        };
+
+        const DEPRECIATION_PROFILES = {
+            'ice_new_std': { label: 'Thermique Neuf Std', rates: [25, 18, 15, 12, 10, 8, 8, 5, 5, 5] },
+            'ice_new_pop': { label: 'Thermique Neuf Populaire', rates: [15, 12, 10, 10, 8, 8, 5, 5, 5, 5] },
+            'ev_new_std': { label: 'Élec. Neuf Standard', rates: [30, 20, 15, 12, 10, 10, 8, 5, 5, 5] },
+            'ev_new_tesla': { label: 'Élec. Neuf Tesla', rates: [18, 12, 10, 8, 8, 8, 6, 6, 5, 5] },
+            'ice_used': { label: 'Thermique Occasion', rates: [12, 10, 10, 8, 8, 6, 5, 5, 5, 5] },
+            'ev_used': { label: 'Élec. Occasion', rates: [15, 12, 10, 10, 8, 8, 6, 5, 5, 5] }
+        };
+
+        const INITIAL_VEHICLES = [
+            {
+                id: 1, name: "3008 Puretech (2025)", type: "ice", fuelType: 'essence', isUsed: false, financeMode: "achat", 
+                price: 40000, bonus: 0, registration: 1100, startupCosts: 0, restitutionCosts: 500,
+                consumption: 6.5, energyPrice: 1.78, insurance: 700, maintenance: 350,
+                depreciationProfile: 'ice_new_std', loaApport: 8000, loaRent: 450, loaOptionPrice: 20000
+            },
+            {
+                id: 2, name: "3008 EV (2025)", type: "ev", fuelType: 'elec', isUsed: false, financeMode: "achat", 
+                price: 40000, bonus: 0, registration: 14, startupCosts: 0, restitutionCosts: 500,
+                consumption: 16, energyPrice: 0.19, insurance: 600, maintenance: 100,
+                depreciationProfile: 'ev_new_std', loaApport: 4000, loaRent: 420, loaOptionPrice: 18000
+            },
+            {
+                id: 3, name: "Tesla (Model 3 2024)", type: "ev", fuelType: 'elec', isUsed: false, financeMode: "achat", 
+                price: 42000, bonus: 6000, registration: 14, startupCosts: 0, restitutionCosts: 500,
+                consumption: 13, energyPrice: 0.15, insurance: 600, maintenance: 0,
+                depreciationProfile: 'ev_new_tesla', loaApport: 4000, loaRent: 420, loaOptionPrice: 18000
+            },
+            {
+                id: 4, name: "Auris ethanol (2015+) ", type: "ice", fuelType: 'e85', isUsed: true, financeMode: "achat", 
+                price: 13000, bonus: 0, registration: 200, startupCosts: 1000, restitutionCosts: 500,
+                consumption: 8.1, energyPrice: 0.73, insurance: 550, maintenance: 200, 
+                depreciationProfile: 'ice_used', loaApport: 0, loaRent: 0, loaOptionPrice: 0
+            },
+            {
+                id: 5, name: "Puma GenE (Leasing soc.)", type: "ev", fuelType: 'elec', isUsed: false, financeMode: "lld",
+                price: 0, bonus: 0, registration: 20, startupCosts: 100, restitutionCosts: 500,
+                consumption: 15, energyPrice: 0.19, insurance: 650, maintenance: 200,
+                depreciationProfile: 'ev_new_std', loaApport: 0, loaRent: 139, loaOptionPrice: 0
+            },
+            {
+                id: 6, name: "KIA EV4 (LLD)", type: "ev", fuelType: 'elec', isUsed: false, financeMode: "lld",
+                price: 0, bonus: 0, registration: 20, startupCosts: 100, restitutionCosts: 500,
+                consumption: 15, energyPrice: 0.19, insurance: 700, maintenance: 200,
+                depreciationProfile: 'ev_new_std', loaApport: 0, loaRent: 229, loaOptionPrice: 0
+            },
+            {
+                id: 7, name: "KIA EV4 (Achat)", type: "ev", fuelType: 'elec', isUsed: false, financeMode: "achat",
+                price: 38000, bonus: 9000, registration: 20, startupCosts: 200, restitutionCosts: 500,
+                consumption: 16, energyPrice: 0.19, insurance: 700, maintenance: 200,
+                depreciationProfile: 'ev_new_std', loaApport: 0, loaRent: 0, loaOptionPrice: 0
+            },
+            {
+                id: 8, name: "Mégane (2021)", type: "ice", fuelType: 'essence', isUsed: true, financeMode: "achat",
+                price: 14000, bonus: 0, registration: 100, startupCosts: 0, restitutionCosts: 500,
+                consumption: 6.4, energyPrice: 1.78, insurance: 500, maintenance: 200,
+                depreciationProfile: 'ice_used', loaApport: 0, loaRent: 0, loaOptionPrice: 0
+            },
+            {
+                id: 9, name: "Tiguan allspace TDI 2023", type: "ice", fuelType: 'diesel', isUsed: true, financeMode: "achat", 
+                price: 32000, bonus: 0, registration: 100, startupCosts: 0, restitutionCosts: 500,
+                consumption: 6.2, energyPrice: 1.68, insurance: 700, maintenance: 250,
+                depreciationProfile: 'ice_used', loaApport: 0, loaRent: 0, loaOptionPrice: 0
+            }
+            ,
+            {
+                id: 10, name: "Clio 6 techno LLD", type: "ice", fuelType: 'essence', isUsed: false, financeMode: "lld",
+                price: 23900, bonus: 0, registration: 100, startupCosts: 0, restitutionCosts: 500,
+                consumption: 6.4, energyPrice: 1.78, insurance: 600, maintenance: 200,
+                depreciationProfile: 'ice_new_std', loaApport: 2500, loaRent: 241, loaOptionPrice: 0
+            }
+        ];
+
         // --- ICONS ---
         const Icon = ({ path, className }) => (
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -81,75 +163,11 @@
             Chart: <><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></>,
             Trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17"></path><path d="M14 14.66V17"></path><path d="M18 2l-7.965 4.283a.6.6 0 0 0-.309.531V14a6 6 0 0 0 6 6h1a6 6 0 0 0 6-6V6.814a.6.6 0 0 0-.309-.531L18 2Z"></path></>,
             Plus: <><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></>,
-            Trash: <polyline points="3 6 5 6 21 6"></polyline>
+            Trash: <polyline points="3 6 5 6 21 6"></polyline>,
+            Copy: <><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></>
         };
 
-        const FUEL_PRESETS = {
-            'essence': { label: 'Essence', price: 1.78, consFactor: 1 },
-            'diesel': { label: 'Diesel', price: 1.68, consFactor: 0.85 },
-            'e85': { label: 'E85', price: 0.73, consFactor: 1.25 },
-        };
-
-        const DEPRECIATION_PROFILES = {
-            'ice_new_std': { label: 'Thermique Neuf Std', rates: [25, 18, 15, 12, 10, 8, 8, 5, 5, 5] },
-            'ice_new_pop': { label: 'Thermique Neuf Populaire', rates: [15, 12, 10, 10, 8, 8, 5, 5, 5, 5] },
-            'ev_new_std': { label: 'Élec. Neuf Standard', rates: [30, 20, 15, 12, 10, 10, 8, 5, 5, 5] },
-            'ev_new_tesla': { label: 'Élec. Neuf Tesla', rates: [18, 12, 10, 8, 8, 8, 6, 6, 5, 5] },
-            'ice_used': { label: 'Thermique Occasion', rates: [12, 10, 10, 8, 8, 6, 5, 5, 5, 5] },
-            'ev_used': { label: 'Élec. Occasion', rates: [15, 12, 10, 10, 8, 8, 6, 5, 5, 5] }
-        };
-
-        const INITIAL_VEHICLES = [
-            {
-                id: 1, name: "3008 Puretech (2025)", type: "ice", fuelType: 'essence', isUsed: false, financeMode: "achat", 
-                price: 40000, bonus: 0, registration: 1100, startupCosts: 0,
-                consumption: 6.5, energyPrice: 1.78, insurance: 700, maintenance: 350,
-                depreciationProfile: 'ice_new_std', loaApport: 3000, loaRent: 350, loaOptionPrice: 14000
-            },
-            {
-                id: 2, name: "3008 EV (2025)", type: "ev", fuelType: 'elec', isUsed: false, financeMode: "achat", 
-                price: 40000, bonus: 0, registration: 14, startupCosts: 0,
-                consumption: 16, energyPrice: 0.19, insurance: 700, maintenance: 200,
-                depreciationProfile: 'ev_new_std', loaApport: 4000, loaRent: 420, loaOptionPrice: 18000
-            },
-            {
-                id: 3, name: "Tesla (Model 3 2024)", type: "ev", fuelType: 'elec', isUsed: false, financeMode: "achat", 
-                price: 42000, bonus: 6000, registration: 14, startupCosts: 0,
-                consumption: 13, energyPrice: 0.15, insurance: 600, maintenance: 0,
-                depreciationProfile: 'ev_new_tesla', loaApport: 4000, loaRent: 420, loaOptionPrice: 18000
-            },
-            {
-                id: 4, name: "Auris ethanol (2015+) ", type: "ice", fuelType: 'e85', isUsed: true, financeMode: "achat", 
-                price: 13000, bonus: 0, registration: 200, startupCosts: 1000,
-                consumption: 8.1, energyPrice: 0.73, insurance: 550, maintenance: 200, 
-                depreciationProfile: 'ice_used', loaApport: 0, loaRent: 0, loaOptionPrice: 0
-            },
-            {
-                id: 5, name: "Puma GenE (Leasing soc.)", type: "ev", fuelType: 'elec', isUsed: false, financeMode: "lld",
-                price: 0, bonus: 0, registration: 20, startupCosts: 100,
-                consumption: 15, energyPrice: 0.19, insurance: 650, maintenance: 200,
-                depreciationProfile: 'ev_new_std', loaApport: 0, loaRent: 139, loaOptionPrice: 0
-            },
-            {
-                id: 6, name: "KIA EV4 (LLD)", type: "ev", fuelType: 'elec', isUsed: false, financeMode: "lld",
-                price: 0, bonus: 0, registration: 20, startupCosts: 100,
-                consumption: 15, energyPrice: 0.19, insurance: 700, maintenance: 200,
-                depreciationProfile: 'ev_new_std', loaApport: 0, loaRent: 229, loaOptionPrice: 0
-            },
-            {
-                id: 7, name: "KIA EV4 (Achat)", type: "ev", fuelType: 'elec', isUsed: false, financeMode: "achat",
-                price: 38000, bonus: 9000, registration: 20, startupCosts: 200,
-                consumption: 16, energyPrice: 0.19, insurance: 700, maintenance: 200,
-                depreciationProfile: 'ev_new_std', loaApport: 0, loaRent: 0, loaOptionPrice: 0
-            },
-            {
-                id: 8, name: "Mégane 1.3 Tce (2021)", type: "ice", fuelType: 'essence', isUsed: true, financeMode: "achat",
-                price: 14000, bonus: 0, registration: 100, startupCosts: 0,
-                consumption: 6.4, energyPrice: 1.78, insurance: 500, maintenance: 200,
-                depreciationProfile: 'ice_used', loaApport: 0, loaRent: 0, loaOptionPrice: 0
-            }
-        ];
-
+        // --- CALCULS HELPERS ---
         const formatCurrency = (val) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(val);
 
         const calculateResaleValue = (price, profileKey, years) => {
@@ -170,15 +188,33 @@
             
             let acquisitionCost = 0;
             const startupTotal = v.registration + v.startupCosts;
-            const estimatedResaleValue = calculateResaleValue(v.price, v.depreciationProfile, p.years);
+            
+            // Logique de base pour la revente LOA :
+            // Si pas de valeur perso (resaleBasePrice est undefined), on prend (Apport + Loyers + Option) * 0.9
+            // Sinon on prend la valeur saisie par l'utilisateur
+            let basePriceForResale = v.price;
+            if (v.financeMode === 'loa' && v.loaOptionPrice > 0) {
+                 const totalRents = v.loaRent * 12 * p.years;
+                 const calculatedBase = (v.loaApport + totalRents + v.loaOptionPrice) * 0.9;
+                 basePriceForResale = v.resaleBasePrice !== undefined ? v.resaleBasePrice : calculatedBase;
+            }
+
+            const estimatedResaleValue = calculateResaleValue(basePriceForResale, v.depreciationProfile, p.years);
 
             if (v.financeMode === 'achat') {
                 acquisitionCost = (v.price - v.bonus) + startupTotal - estimatedResaleValue;
             } else if (v.financeMode === 'lld') {
-                acquisitionCost = v.loaApport + (v.loaRent * 12 * p.years) + startupTotal;
+                acquisitionCost = v.loaApport + (v.loaRent * 12 * p.years) + startupTotal + (v.restitutionCosts || 0);
             } else if (v.financeMode === 'loa') {
                 const totalRents = v.loaRent * 12 * p.years;
-                acquisitionCost = (v.loaApport + totalRents + v.loaOptionPrice) + startupTotal - estimatedResaleValue;
+                if (v.loaOptionPrice > 0) {
+                    // Scenario achat en fin de LOA puis revente
+                    // On soustrait la valeur de revente estimée
+                    acquisitionCost = (v.loaApport + totalRents + v.loaOptionPrice) + startupTotal - estimatedResaleValue;
+                } else {
+                    // Scenario restitution standard
+                    acquisitionCost = v.loaApport + totalRents + startupTotal + (v.restitutionCosts || 0);
+                }
             }
 
             const totalCost = acquisitionCost + energyCost + fixedCosts;
@@ -194,7 +230,7 @@
 
         // --- COMPONENTS ---
 
-        const Accordion = ({ title, icon, summaryValue, children, defaultOpen = false }) => {
+        const Accordion = ({ title, icon, summaryValue, monthlyValue, children, defaultOpen = false }) => {
             const [isOpen, setIsOpen] = useState(defaultOpen);
             return (
                 <div className="border-b border-slate-100 last:border-0">
@@ -203,45 +239,54 @@
                             {icon && <span className="text-slate-400">{icon}</span>}
                             <span>{title}</span>
                         </div>
-                        <div className="flex items-center gap-3">
-                            <span className="text-xs font-bold text-slate-900">{summaryValue}</span>
-                            <span className="text-slate-400"><Icon path={isOpen ? Icons.ChevronUp : Icons.ChevronDown} className="w-4 h-4" /></span>
+                        <div className="flex items-center gap-2">
+                            <div className="flex flex-col items-end leading-none">
+                                <span className="text-xs font-bold text-slate-900">{summaryValue}</span>
+                                <span className="text-[10px] text-slate-400 font-normal">{monthlyValue}</span>
+                            </div>
+                            <span className="text-slate-400 ml-1"><Icon path={isOpen ? Icons.ChevronUp : Icons.ChevronDown} className="w-4 h-4" /></span>
                         </div>
                     </button>
-                    {isOpen && <div className="px-4 pb-4 pt-1 bg-slate-50/50 animate-in slide-in-from-top-2 duration-200">{children}</div>}
+                    {isOpen && <div className="px-4 pb-4 pt-1 bg-slate-100 border-t border-b border-slate-200 animate-in slide-in-from-top-2 duration-200">{children}</div>}
                 </div>
             );
         };
 
-        const InputRow = ({ label, value, onChange, unit, step = 1, type = "number" }) => (
+        const InputRow = ({ label, value, onChange, unit, step = 1, type = "number", readOnly=false }) => (
             <div className="flex items-center justify-between py-2 border-b border-slate-200/50 last:border-0">
                 <label className="text-xs text-slate-500 font-medium">{label}</label>
                 <div className="flex items-center gap-1">
-                    <input type={type} step={step} value={value} onChange={(e) => onChange(parseFloat(e.target.value) || 0)} className="text-right w-20 bg-transparent text-sm font-semibold text-slate-800 focus:outline-none focus:text-blue-600 border-b border-transparent focus:border-blue-600 transition-colors" />
+                    <input 
+                        type={type} step={step} value={value} 
+                        onChange={(e) => !readOnly && onChange(parseFloat(e.target.value) || 0)} 
+                        readOnly={readOnly}
+                        className={`text-right w-20 border rounded text-sm font-semibold text-slate-800 focus:outline-none transition-all px-1 ${readOnly ? 'bg-slate-100 border-transparent text-slate-500' : 'bg-white border-slate-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500'}`} 
+                    />
                     <span className="text-xs text-slate-400 w-6 text-right">{unit}</span>
                 </div>
             </div>
         );
 
-        const MiniChart = ({ vehicle, years, isEv }) => {
+        const MiniChart = ({ vehicle, years, isEv, basePriceOverride }) => {
             const data = useMemo(() => {
                 const d = [];
-                for(let i=0; i<=10; i++) d.push({ year: i, value: calculateResaleValue(vehicle.price, vehicle.depreciationProfile, i) });
+                const priceToUse = basePriceOverride !== undefined ? basePriceOverride : vehicle.price;
+                for(let i=0; i<=10; i++) d.push({ year: i, value: calculateResaleValue(priceToUse, vehicle.depreciationProfile, i) });
                 return d;
-            }, [vehicle.price, vehicle.depreciationProfile]);
+            }, [vehicle.price, vehicle.depreciationProfile, basePriceOverride]);
 
             return (
                 <div className="h-32 w-full mt-2 bg-white rounded-lg border border-slate-100 p-2 shadow-sm">
                     <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={data}>
                             <defs>
-                                <linearGradient id={`grad-${isEv}`} x1="0" y1="0" x2="0" y2="1">
+                                <linearGradient id={`grad-${isEv}`} x1="0" y1="0" x2="0" y2="0">
                                     <stop offset="5%" stopColor={isEv ? "#10b981" : "#3b82f6"} stopOpacity={0.2}/>
                                     <stop offset="95%" stopColor={isEv ? "#10b981" : "#3b82f6"} stopOpacity={0}/>
                                 </linearGradient>
                             </defs>
                             <Tooltip contentStyle={{fontSize: '10px', borderRadius:'4px', padding:'4px'}} formatter={(val) => [formatCurrency(val), '']} labelFormatter={(l) => `An ${l}`} />
-                            <Area type="monotone" dataKey="value" stroke={isEv ? "#10b981" : "#3b82f6"} fill={`url(#grad-${isEv})`} strokeWidth={2} />
+                            <Area type="monotone" dataKey="value" stroke={isEv ? "#10b981" : "#3b82f6"} fill={`url(#grad-${isEv})`} strokeWidth={3} />
                             {years <= 10 && <XAxis dataKey="year" hide />}
                         </AreaChart>
                     </ResponsiveContainer>
@@ -250,12 +295,14 @@
             );
         };
 
-        const VehicleCard = ({ vehicle, setVehicle, onDelete, params, result, color }) => {
+        const VehicleCard = ({ vehicle, setVehicle, onDelete, onDuplicate, params, result, color, fuelPresets }) => {
             const isEv = vehicle.type === 'ev';
             const [showChart, setShowChart] = useState(false);
 
+            const currentFuelPresets = fuelPresets || DEFAULT_FUEL_PRESETS;
+
             const handleFuelChange = (k) => {
-                const p = FUEL_PRESETS[k];
+                const p = currentFuelPresets[k];
                 setVehicle({ ...vehicle, fuelType: k, energyPrice: p.price, consumption: 6.5 * p.consFactor });
             };
             const handleTypeChange = (t) => {
@@ -279,13 +326,31 @@
                 return `${vehicle.financeMode.toUpperCase()}: ${formatCurrency(vehicle.loaRent)}/mois`;
             }, [vehicle]);
 
+            const getMonthly = (val) => formatCurrency(val / (params.years * 12)) + "/m";
+
+            // Calculs spécifiques LOA pour affichage
+            const isLoaPurchase = vehicle.financeMode === 'loa' && vehicle.loaOptionPrice > 0;
+            const loaTotalCost = vehicle.loaApport + (vehicle.loaRent * 12 * params.years) + vehicle.loaOptionPrice;
+            
+            // Le prix estimé est soit une valeur custom, soit le calcul par défaut
+            const estimatedPurchasePrice = vehicle.resaleBasePrice !== undefined 
+                ? vehicle.resaleBasePrice 
+                : loaTotalCost * 0.9;
+
             return (
                 <div className={`bg-white rounded-2xl shadow-sm border-t-4 ${color} overflow-hidden flex flex-col transition-transform duration-200 animate-fade-in relative group`}>
-                    <button onClick={onDelete} className="absolute top-2 right-2 p-1.5 bg-red-50 text-red-400 rounded-full hover:bg-red-100 hover:text-red-600 transition-all opacity-0 group-hover:opacity-100 z-10" title="Supprimer">
-                        <Icon path={Icons.Trash} className="w-4 h-4"/>
-                    </button>
+                    {/* Header Controls */}
+                    <div className="absolute top-2 right-2 flex gap-1 z-10 transition-all opacity-0 group-hover:opacity-100">
+                        <button onClick={onDuplicate} className="p-1.5 bg-blue-50 text-blue-400 rounded-full hover:bg-blue-100 hover:text-blue-600" title="Dupliquer">
+                            <Icon path={Icons.Copy} className="w-4 h-4"/>
+                        </button>
+                        <button onClick={onDelete} className="p-1.5 bg-red-50 text-red-400 rounded-full hover:bg-red-100 hover:text-red-600" title="Supprimer">
+                            <Icon path={Icons.Trash} className="w-4 h-4"/>
+                        </button>
+                    </div>
+
                     <div className="p-4 pb-2 relative">
-                        <div className="flex justify-between items-start mb-1 pr-6">
+                        <div className="flex justify-between items-start mb-1 pr-14">
                             <input value={vehicle.name} onChange={(e) => setVehicle({...vehicle, name: e.target.value})} className="font-bold text-lg text-slate-800 bg-transparent focus:outline-none focus:border-b border-slate-300 w-full truncate" placeholder="Nom du véhicule" />
                         </div>
                         <div className="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-2">
@@ -294,33 +359,25 @@
                             <span className="w-1 h-1 rounded-full bg-slate-300"></span>
                             <span>{summaryInfo}</span>
                         </div>
-                        <div className="text-center py-3 border-b border-slate-100 mb-1 bg-slate-50/50 -mx-4">
-                            <div className="text-[10px] text-slate-400 font-medium uppercase tracking-wider mb-0.5">Coût Total ({params.years} ans)</div>
-                            <div className="text-2xl sm:text-3xl font-extrabold text-slate-800">{formatCurrency(result.total)}</div>
-                            <div className="flex justify-center gap-3 text-xs mt-1 text-slate-500 font-medium">
-                                <span>{formatCurrency(result.monthly)} / mois</span>
-                                <span className="text-slate-300">|</span>
-                                <span>{result.perKm.toFixed(2)} € / km</span>
-                            </div>
-                        </div>
                     </div>
-                    <div className="flex-1 overflow-y-auto scrollbar-thin">
-                        <Accordion title="Acquisition" icon={<Icon path={Icons.Banknote} className="w-4 h-4"/>} summaryValue={formatCurrency(result.details.acquisition)}>
-                            <div className="bg-slate-100 rounded-lg p-2 mb-3 space-y-2">
+                    
+                    <div className="flex-1 overflow-y-auto scrollbar-thin pb-4">
+                        <Accordion title="Acquisition" icon={<Icon path={Icons.Banknote} className="w-4 h-4"/>} summaryValue={formatCurrency(result.details.acquisition)} monthlyValue={getMonthly(result.details.acquisition)}>
+                            <div className="bg-white border border-slate-200 rounded-lg p-2 mb-3 space-y-2">
                                 <div className="flex gap-2">
-                                    <select value={vehicle.type} onChange={(e) => handleTypeChange(e.target.value)} className="flex-1 bg-white border-0 rounded text-xs py-1 px-2 shadow-sm text-slate-600">
+                                    <select value={vehicle.type} onChange={(e) => handleTypeChange(e.target.value)} className="flex-1 bg-slate-50 border border-slate-200 rounded text-xs py-1 px-2 shadow-sm text-slate-600">
                                         <option value="ice">Thermique</option><option value="ev">Électrique</option>
                                     </select>
-                                    {!isEv && <select value={vehicle.fuelType} onChange={(e) => handleFuelChange(e.target.value)} className="flex-1 bg-white border-0 rounded text-xs py-1 px-2 shadow-sm text-slate-600">
-                                        {Object.entries(FUEL_PRESETS).map(([k,d]) => <option key={k} value={k}>{d.label}</option>)}
+                                    {!isEv && <select value={vehicle.fuelType} onChange={(e) => handleFuelChange(e.target.value)} className="flex-1 bg-slate-50 border border-slate-200 rounded text-xs py-1 px-2 shadow-sm text-slate-600">
+                                        {Object.entries(currentFuelPresets).map(([k,d]) => <option key={k} value={k}>{d.label}</option>)}
                                     </select>}
                                 </div>
                                 <div className="flex gap-2">
-                                    <div className="flex bg-white rounded p-0.5 shadow-sm flex-1">
+                                    <div className="flex bg-slate-50 rounded p-0.5 shadow-sm border border-slate-200 flex-1">
                                         <button onClick={() => toggleNewUsed(false)} className={`flex-1 text-[10px] py-1 rounded ${!vehicle.isUsed ? 'bg-slate-800 text-white' : 'text-slate-500'}`}>Neuf</button>
                                         <button onClick={() => toggleNewUsed(true)} className={`flex-1 text-[10px] py-1 rounded ${vehicle.isUsed ? 'bg-slate-800 text-white' : 'text-slate-500'}`}>Occasion</button>
                                     </div>
-                                    <div className="flex bg-white rounded p-0.5 shadow-sm flex-1">
+                                    <div className="flex bg-slate-50 rounded p-0.5 shadow-sm border border-slate-200 flex-1">
                                         {['achat', 'loa', 'lld'].map(m => (
                                             <button key={m} onClick={() => setVehicle({...vehicle, financeMode: m})} className={`flex-1 text-[10px] py-1 rounded uppercase ${vehicle.financeMode === m ? 'bg-blue-100 text-blue-700 font-bold' : 'text-slate-400'}`}>{m === 'achat' ? 'Ach' : m}</button>
                                         ))}
@@ -331,21 +388,22 @@
                                 <>
                                     <InputRow label="Prix d'achat" value={vehicle.price} onChange={v => setVehicle({...vehicle, price: v})} unit="€" />
                                     <div className="grid grid-cols-3 gap-2 mt-2">
-                                        <div className="bg-slate-50 p-1 rounded border border-slate-100"><label className="block text-[9px] text-slate-400 mb-1">Bonus (-)</label><input type="number" value={vehicle.bonus} onChange={e => setVehicle({...vehicle, bonus: parseFloat(e.target.value)||0})} className="w-full text-xs bg-transparent border-b border-slate-200 focus:outline-none" /></div>
-                                        <div className="bg-slate-50 p-1 rounded border border-slate-100"><label className="block text-[9px] text-slate-400 mb-1">Carte Grise</label><input type="number" value={vehicle.registration} onChange={e => setVehicle({...vehicle, registration: parseFloat(e.target.value)||0})} className="w-full text-xs bg-transparent border-b border-slate-200 focus:outline-none" /></div>
-                                        <div className="bg-slate-50 p-1 rounded border border-slate-100"><label className="block text-[9px] text-slate-400 mb-1">Frais Add.</label><input type="number" value={vehicle.startupCosts} onChange={e => setVehicle({...vehicle, startupCosts: parseFloat(e.target.value)||0})} className="w-full text-xs bg-transparent border-b border-slate-200 focus:outline-none" /></div>
+                                        <div className="bg-white p-1 rounded border border-slate-200"><label className="block text-[9px] text-slate-400 mb-1">Bonus (-)</label><input type="number" value={vehicle.bonus} onChange={e => setVehicle({...vehicle, bonus: parseFloat(e.target.value)||0})} className="w-full text-xs bg-transparent border-b border-slate-200 focus:outline-none text-right font-semibold" /></div>
+                                        <div className="bg-white p-1 rounded border border-slate-200"><label className="block text-[9px] text-slate-400 mb-1">Carte Grise</label><input type="number" value={vehicle.registration} onChange={e => setVehicle({...vehicle, registration: parseFloat(e.target.value)||0})} className="w-full text-xs bg-transparent border-b border-slate-200 focus:outline-none text-right font-semibold" /></div>
+                                        <div className="bg-white p-1 rounded border border-slate-200"><label className="block text-[9px] text-slate-400 mb-1">Frais Add.</label><input type="number" value={vehicle.startupCosts} onChange={e => setVehicle({...vehicle, startupCosts: parseFloat(e.target.value)||0})} className="w-full text-xs bg-transparent border-b border-slate-200 focus:outline-none text-right font-semibold" /></div>
                                     </div>
+                                    
                                     <div className="mt-4 pt-3 border-t border-slate-200">
                                         <div className="mb-2">
                                             <span className="text-xs font-semibold text-slate-700 block mb-2">Décote / Revente</span>
                                             <div className="flex gap-2 items-center">
-                                                <select value={vehicle.depreciationProfile} onChange={(e) => setVehicle({...vehicle, depreciationProfile: e.target.value})} className="flex-1 bg-white border border-slate-200 rounded text-xs py-1.5 px-2 text-slate-700 focus:border-blue-500 focus:outline-none">
+                                                <select value={vehicle.depreciationProfile} onChange={(e) => setVehicle({...vehicle, depreciationProfile: e.target.value})} className="flex-1 bg-white border border-slate-300 rounded text-xs py-1.5 px-2 text-slate-700 focus:border-blue-500 focus:outline-none">
                                                     {Object.entries(DEPRECIATION_PROFILES).map(([key, data]) => <option key={key} value={key}>{data.label}</option>)}
                                                 </select>
-                                                <button onClick={() => setShowChart(!showChart)} className="px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded border border-blue-200 text-[10px] font-medium flex items-center gap-1 transition-colors"><Icon path={Icons.Chart} className="w-3 h-3"/> {showChart ? 'Cacher' : 'Aff. la courbe'}</button>
+                                                <button onClick={() => setShowChart(!showChart)} className="px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded border border-blue-200 text-[10px] font-medium flex items-center gap-1 transition-colors"><Icon path={Icons.Chart} className="w-3 h-3"/> {showChart ? 'Cacher' : 'Courbe'}</button>
                                             </div>
                                         </div>
-                                        <div className="flex justify-between mt-2 text-xs bg-slate-100 p-2 rounded"><span>Valeur Fin de période:</span><span className="font-bold text-slate-700">{formatCurrency(result.estimatedResaleValue)}</span></div>
+                                        <div className="flex justify-between mt-2 text-xs bg-slate-200 p-2 rounded border border-slate-300"><span>Valeur Fin de période:</span><span className="font-bold text-slate-700">{formatCurrency(result.estimatedResaleValue)}</span></div>
                                         {showChart && <MiniChart vehicle={vehicle} years={params.years} isEv={isEv} />}
                                     </div>
                                 </>
@@ -353,35 +411,79 @@
                                 <>
                                     <InputRow label="Apport" value={vehicle.loaApport} onChange={v => setVehicle({...vehicle, loaApport: v})} unit="€" />
                                     <InputRow label="Loyer" value={vehicle.loaRent} onChange={v => setVehicle({...vehicle, loaRent: v})} unit="€" />
-                                    {vehicle.financeMode === 'loa' && <InputRow label="Option Achat" value={vehicle.loaOptionPrice} onChange={v => setVehicle({...vehicle, loaOptionPrice: v})} unit="€" />}
+                                    {vehicle.financeMode === 'loa' && (
+                                        <>
+                                            <InputRow label="Option Achat" value={vehicle.loaOptionPrice} onChange={v => setVehicle({...vehicle, loaOptionPrice: v})} unit="€" />
+                                            {isLoaPurchase && (
+                                                <div className="mt-2 space-y-1">
+                                                    <div className="flex justify-between items-center py-1 border-b border-slate-200/50">
+                                                        <label className="text-[10px] text-slate-500 font-medium">Coût Total LOA</label>
+                                                        <span className="text-[10px] font-medium text-slate-700">{formatCurrency(loaTotalCost)}</span>
+                                                    </div>
+                                                    <InputRow 
+                                                        label="Val. véh. estimée (sans LOA)" 
+                                                        value={Math.round(estimatedPurchasePrice)} 
+                                                        onChange={(val) => setVehicle({...vehicle, resaleBasePrice: val})} 
+                                                        unit="€" 
+                                                    />
+                                                </div>
+                                            )}
+                                        </>
+                                    )}
                                     <div className="grid grid-cols-2 gap-2 mt-2">
                                         <InputRow label="Carte Grise" value={vehicle.registration} onChange={v => setVehicle({...vehicle, registration: v})} unit="€" />
                                         <InputRow label="Frais Add." value={vehicle.startupCosts} onChange={v => setVehicle({...vehicle, startupCosts: v})} unit="€" />
+                                        {!isLoaPurchase && <InputRow label="Frais Restit." value={vehicle.restitutionCosts} onChange={v => setVehicle({...vehicle, restitutionCosts: v})} unit="€" />}
                                     </div>
+
+                                    {/* SECTION DECOTE POUR LOA SI ACHAT */}
+                                    {isLoaPurchase && (
+                                        <div className="mt-4 pt-3 border-t border-slate-200">
+                                            <div className="mb-2">
+                                                <span className="text-xs font-semibold text-slate-700 block mb-2">Décote / Revente (si achat fin contrat)</span>
+                                                <div className="flex gap-2 items-center">
+                                                    <select value={vehicle.depreciationProfile} onChange={(e) => setVehicle({...vehicle, depreciationProfile: e.target.value})} className="flex-1 bg-white border border-slate-300 rounded text-xs py-1.5 px-2 text-slate-700 focus:border-blue-500 focus:outline-none">
+                                                        {Object.entries(DEPRECIATION_PROFILES).map(([key, data]) => <option key={key} value={key}>{data.label}</option>)}
+                                                    </select>
+                                                    <button onClick={() => setShowChart(!showChart)} className="px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded border border-blue-200 text-[10px] font-medium flex items-center gap-1 transition-colors"><Icon path={Icons.Chart} className="w-3 h-3"/> {showChart ? 'Cacher' : 'Courbe'}</button>
+                                                </div>
+                                            </div>
+                                            <div className="flex justify-between mt-2 text-xs bg-slate-200 p-2 rounded border border-slate-300"><span>Valeur Fin de période:</span><span className="font-bold text-slate-700">{formatCurrency(result.estimatedResaleValue)}</span></div>
+                                            {showChart && <MiniChart vehicle={vehicle} years={params.years} isEv={isEv} basePriceOverride={estimatedPurchasePrice} />}
+                                        </div>
+                                    )}
                                 </>
                             )}
                         </Accordion>
-                        <Accordion title="Consommation" icon={<Icon path={Icons.Zap} className="w-4 h-4"/>} summaryValue={formatCurrency(result.details.energy)}>
+                        <Accordion title="Consommation" icon={<Icon path={Icons.Zap} className="w-4 h-4"/>} summaryValue={formatCurrency(result.details.energy)} monthlyValue={getMonthly(result.details.energy)}>
                             <InputRow label={isEv ? "Conso (kWh/100)" : "Conso (L/100)"} value={vehicle.consumption} onChange={v => setVehicle({...vehicle, consumption: v})} unit={isEv?"kWh":"L"} step={0.1} />
                             <InputRow label={isEv ? "Prix du kWh" : "Prix du Litre"} value={vehicle.energyPrice} onChange={v => setVehicle({...vehicle, energyPrice: v})} unit="€" step={0.01} />
                         </Accordion>
-                        <Accordion title="Frais Annuels" icon={<Icon path={Icons.Settings} className="w-4 h-4"/>} summaryValue={formatCurrency(result.details.fixed)}>
+                        <Accordion title="Frais Annuels" icon={<Icon path={Icons.Settings} className="w-4 h-4"/>} summaryValue={formatCurrency(result.details.fixed)} monthlyValue={getMonthly(result.details.fixed)}>
                             <InputRow label="Assurance / an" value={vehicle.insurance} onChange={v => setVehicle({...vehicle, insurance: v})} unit="€" />
                             <InputRow label="Entretien / an" value={vehicle.maintenance} onChange={v => setVehicle({...vehicle, maintenance: v})} unit="€" />
                         </Accordion>
+                    </div>
+
+                    {/* BIG NUMBER FOOTER */}
+                    <div className="bg-white border-t border-slate-200 p-4 flex flex-col items-end">
+                        <div className="text-[10px] text-slate-400 font-medium uppercase tracking-wider mb-1">Coût Total ({params.years} ans)</div>
+                        <div className="text-2xl sm:text-3xl font-extrabold text-slate-800">{formatCurrency(result.total)}</div>
+                        <div className="mt-1">
+                             <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-full">{formatCurrency(result.monthly)} / mois</span>
+                        </div>
                     </div>
                 </div>
             );
         };
 
         const VerdictSection = ({ cars, params, isOpenDefault }) => {
-            const [isOpen, setIsOpen] = useState(isOpenDefault);
-            const [viewMode, setViewMode] = useState('diff'); // 'stack' | 'diff'
+            const [isOpen, setIsOpen] = useState(true); // Ouvert par défaut sur mobile
+            const [viewMode, setViewMode] = useState('diff'); 
             const activeCars = cars.filter(c => c.total > 0);
             
             if (activeCars.length === 0) return null;
 
-            // 1. TRI AUTOMATIQUE : Du moins cher au plus cher
             const sorted = [...activeCars].sort((a,b) => a.total - b.total);
             const winner = sorted[0];
             const diffMax = sorted[sorted.length-1].total - winner.total;
@@ -406,7 +508,6 @@
                                     Le gagnant sur <span className="text-white font-bold">{params.years} ans</span> est <span className="text-green-400 font-bold">{winner.name}</span>. 
                                     (Économie max: {formatCurrency(diffMax)})
                                 </div>
-                                {/* TOGGLE VUE */}
                                 <div className="flex bg-slate-700 p-1 rounded-lg">
                                     <button onClick={() => setViewMode('stack')} className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${viewMode === 'stack' ? 'bg-slate-500 text-white shadow' : 'text-slate-400 hover:text-white'}`}>Détails</button>
                                     <button onClick={() => setViewMode('diff')} className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${viewMode === 'diff' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}`}>Comparaison Écarts</button>
@@ -416,7 +517,6 @@
                             <div className="h-[400px] sm:h-[350px] w-full">
                                 <ResponsiveContainer width="100%" height="100%">
                                     {viewMode === 'stack' ? (
-                                        /* VUE DETAILLEE (Originale mais triée) */
                                         <BarChart data={sorted} layout="vertical" margin={{top:0, left:0, right:20, bottom:0}}>
                                             <XAxis type="number" hide />
                                             <YAxis type="category" dataKey="name" width={140} tick={{fontSize: 11, fill: '#94a3b8'}} />
@@ -427,7 +527,6 @@
                                             <Bar dataKey="Entretien" stackId="a" fill="#ef4444" radius={[0,4,4,0]} barSize={24} />
                                         </BarChart>
                                     ) : (
-                                        /* VUE ECARTS (Nouvelle vue) */
                                         <BarChart data={sorted} layout="vertical" margin={{top:0, left:0, right:80, bottom:0}}>
                                             <XAxis type="number" hide />
                                             <YAxis type="category" dataKey="name" width={140} tick={{fontSize: 11, fill: '#94a3b8', fontWeight: 'bold'}} />
@@ -489,23 +588,79 @@
             );
         };
 
+        const FuelSettings = ({ presets, onChange }) => {
+            return (
+                <div className="mt-8 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                    <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider mb-4 flex items-center gap-2">
+                        <Icon path={Icons.Fuel} className="w-4 h-4 text-slate-400"/>
+                        Prix des Carburants (Référence)
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {Object.entries(presets).map(([key, data]) => (
+                            <div key={key} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">
+                                <label className="text-sm font-medium text-slate-600">{data.label}</label>
+                                <div className="flex items-center gap-2">
+                                    <input 
+                                        type="number" step="0.01" 
+                                        value={data.price} 
+                                        onChange={(e) => onChange(key, 'price', parseFloat(e.target.value) || 0)}
+                                        className="w-16 text-right font-bold text-slate-800 bg-white border border-slate-200 rounded px-1 py-0.5 text-sm"
+                                    />
+                                    <span className="text-xs text-slate-400">{key === 'elec' ? '€/kWh' : '€/L'}</span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <p className="text-[10px] text-slate-400 mt-2 italic">* Modifier ces prix mettra à jour tous les véhicules utilisant ce type d'énergie.</p>
+                </div>
+            );
+        };
+
         const App = () => {
             const [params, setParams] = useState({ years: 3, kmPerYear: 15000 });
             const [vehicles, setVehicles] = useState(INITIAL_VEHICLES);
+            const [fuelPresets, setFuelPresets] = useState(DEFAULT_FUEL_PRESETS);
+
+            const updateFuelPreset = (key, field, value) => {
+                // 1. Mettre à jour le preset global
+                setFuelPresets(prev => ({
+                    ...prev,
+                    [key]: { ...prev[key], [field]: value }
+                }));
+
+                // 2. Mettre à jour TOUS les véhicules qui utilisent ce type de carburant
+                if (field === 'price') {
+                    setVehicles(prevVehicles => prevVehicles.map(v => {
+                        // Si c'est le même type de carburant OU si c'est un EV et qu'on modifie le prix de l'élec
+                        if (v.fuelType === key) {
+                            return { ...v, energyPrice: value };
+                        }
+                        return v;
+                    }));
+                }
+            };
 
             const addVehicle = () => {
                 const newId = vehicles.length > 0 ? Math.max(...vehicles.map(v => v.id)) + 1 : 1;
                 setVehicles([...vehicles, {
                     id: newId, name: "Nouveau véhicule", type: "ice", fuelType: 'essence', isUsed: false, financeMode: "achat", 
-                    price: 0, bonus: 0, registration: 0, startupCosts: 0, consumption: 0, energyPrice: 0, insurance: 0, maintenance: 0,
+                    price: 0, bonus: 0, registration: 0, startupCosts: 0, restitutionCosts: 500, consumption: 0, energyPrice: 0, insurance: 0, maintenance: 0,
                     depreciationProfile: 'ice_new_std', loaApport: 0, loaRent: 0, loaOptionPrice: 0
                 }]);
-                // setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 100);
             };
 
             const updateVehicle = (index, newData) => {
                 const newVehicles = [...vehicles];
                 newVehicles[index] = newData;
+                setVehicles(newVehicles);
+            };
+
+            const duplicateVehicle = (index) => {
+                const source = vehicles[index];
+                const newId = vehicles.length > 0 ? Math.max(...vehicles.map(v => v.id)) + 1 : 1;
+                const copy = { ...source, id: newId, name: `${source.name} (copie)` };
+                const newVehicles = [...vehicles];
+                newVehicles.splice(index + 1, 0, copy); // Insérer juste après l'original
                 setVehicles(newVehicles);
             };
 
@@ -520,7 +675,7 @@
             const verdictData = useMemo(() => vehicles.map((v, i) => ({
                 name: v.name,
                 total: results[i].total,
-                monthly: results[i].monthly, // Ajout du mensuel pour le graphique
+                monthly: results[i].monthly, 
                 Acquisition: results[i].details.acquisition,
                 Énergie: results[i].details.energy,
                 Assurance: v.insurance * params.years,
@@ -537,6 +692,8 @@
             return (
                 <div className="max-w-7xl mx-auto px-4 pt-4 pb-20">
                     <div className="text-center mb-4"><h1 className="text-xl md:text-2xl font-black text-slate-800 tracking-tight">Comparateur de Coût Total de Possession (CTO)</h1></div>
+                    
+                    {/* FILTRES FLOTTANTS */}
                     <div className="sticky top-0 z-20 bg-slate-100/95 backdrop-blur-md py-3 border-b border-slate-200 mb-6 shadow-sm -mx-4 px-4 transition-all">
                         <div className="flex flex-col sm:flex-row justify-center items-center gap-3 sm:gap-8 max-w-4xl mx-auto">
                             <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -552,6 +709,7 @@
                             </div>
                         </div>
                     </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-4">
                         {vehicles.map((v, index) => {
                             let borderColor = "border-slate-300";
@@ -562,14 +720,28 @@
                                 else if (v.name.includes("EV4")) borderColor = "border-indigo-500";
                                 else borderColor = "border-blue-500";
                             }
-                            return <VehicleCard key={v.id} vehicle={v} setVehicle={(newData) => updateVehicle(index, newData)} onDelete={() => deleteVehicle(index)} params={params} result={results[index]} color={borderColor} />;
+                            return <VehicleCard 
+                                key={v.id} 
+                                vehicle={v} 
+                                setVehicle={(newData) => updateVehicle(index, newData)} 
+                                onDelete={() => deleteVehicle(index)} 
+                                onDuplicate={() => duplicateVehicle(index)}
+                                params={params} 
+                                result={results[index]} 
+                                color={borderColor} 
+                                fuelPresets={fuelPresets} 
+                            />;
                         })}
                         <button onClick={addVehicle} className="bg-slate-200/50 hover:bg-slate-200 rounded-2xl border-2 border-dashed border-slate-300 hover:border-slate-400 flex flex-col items-center justify-center p-8 min-h-[400px] transition-all group cursor-pointer">
                             <div className="p-4 bg-white rounded-full shadow-sm mb-4 group-hover:scale-110 transition-transform"><Icon path={Icons.Plus} className="w-8 h-8 text-slate-400 group-hover:text-blue-500" /></div>
                             <span className="font-bold text-slate-500 group-hover:text-slate-700">Ajouter un véhicule</span>
                         </button>
                     </div>
+
                     <VerdictSection cars={verdictData} params={params} isOpenDefault={isLargeScreen} />
+                    
+                    {/* SETTINGS SECTION */}
+                    <FuelSettings presets={fuelPresets} onChange={updateFuelPreset} />
                 </div>
             );
         };
